@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>reCAPTCHA v3 Demo</title>
+  <script src="https://www.google.com/recaptcha/api.js?render=6LfSlTouAAAAAKc8_Zkrhn0tnmVh_8c0W0WqQ2jz"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; min-height:100vh; font-family:Arial,sans-serif; background:#f5f7fb; color:#202938; display:grid; place-items:center; padding:24px; }
+    main { width:min(100%,620px); background:#fff; border:1px solid #e3e8ef; border-radius:14px; padding:28px; box-shadow:0 8px 28px rgba(20,35,60,.07); }
+    h1 { font-size:25px; margin:0 0 10px; }
+    p { line-height:1.55; color:#586579; }
+    label { display:block; margin:16px 0 6px; font-weight:600; }
+    input, textarea { width:100%; padding:12px; border:1px solid #cbd3df; border-radius:8px; font:inherit; }
+    textarea { min-height:100px; resize:vertical; }
+    button { margin-top:18px; padding:12px 18px; border:0; border-radius:8px; background:#245bd6; color:#fff; font-weight:700; font-size:15px; }
+    button:disabled { opacity:.6; }
+    #status { margin-top:18px; padding:12px; border-radius:8px; background:#f2f5fa; white-space:pre-wrap; }
+    .note { font-size:13px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>নিরাপত্তা যাচাই</h1>
+  <p>এই পেজে Google reCAPTCHA v3 ব্যবহার করে পেজ ভিজিট এবং ফর্ম জমা দেওয়ার সময় ঝুঁকি যাচাই করা হয়। সাধারণত কোনো checkbox দেখাতে হয় না।</p>
+  <form id="demo-form">
+    <label for="name">নাম</label>
+    <input id="name" name="name" autocomplete="name" required>
+    <label for="email">ইমেইল</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>
+    <label for="message">বার্তা</label>
+    <textarea id="message" name="message" required></textarea>
+    <button id="submit-btn" type="submit">যাচাই করুন</button>
+  </form>
+  <div id="status" role="status" aria-live="polite">পেজের নিরাপত্তা যাচাই হচ্ছে…</div>
+  <p class="note">ডেমো নোট: এই ফর্ম শুধু reCAPTCHA যাচাই প্রদর্শন করে; আপনার বার্তা কোথাও পাঠায় বা সংরক্ষণ করে না।</p>
+</main>
+<script>
+const SITE_KEY = "6LfSlTouAAAAAKc8_Zkrhn0tnmVh_8c0W0WqQ2jz";
+const statusBox = document.getElementById("status");
+const form = document.getElementById("demo-form");
+const submitBtn = document.getElementById("submit-btn");
+
+async function getToken(action) {
+  await new Promise(resolve => grecaptcha.ready(resolve));
+  return grecaptcha.execute(SITE_KEY, {action});
+}
+
+async function verifyToken(token, action) {
+  const response = await fetch("/.netlify/functions/verify", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, action })
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || "যাচাই করা যায়নি");
+  return result;
+}
+
+(async () => {
+  try {
+    const token = await getToken("page_view");
+    const result = await verifyToken(token, "page_view");
+    statusBox.textContent = result.verified
+      ? "পেজ ভিজিট যাচাই সম্পন্ন।"
+      : "পেজ ভিজিট যাচাই ব্যর্থ।";
+  } catch (error) {
+    statusBox.textContent = "পেজ যাচাই সম্পন্ন হয়নি: " + error.message;
+  }
+})();
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+  submitBtn.disabled = true;
+  statusBox.textContent = "ফর্ম যাচাই হচ্ছে…";
+  try {
+    const token = await getToken("form_submit");
+    const result = await verifyToken(token, "form_submit");
+    statusBox.textContent = result.verified
+      ? "যাচাই সফল। reCAPTCHA স্কোর: " + result.score + "\nএটি ডেমো—ফর্মের তথ্য পাঠানো হয়নি।"
+      : "যাচাই সফল হয়নি। আবার চেষ্টা করুন।";
+  } catch (error) {
+    statusBox.textContent = "যাচাই ব্যর্থ: " + error.message;
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
